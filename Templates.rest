@@ -1,0 +1,91 @@
+Templates
+
+Quick Reference:
+
+- add.html - extends edit.html
+- app_index.html - extends base.html
+- base.html
+- delete.html - extends base.html
+- display.html - extends object.html
+- edit.html - extends object.html
+- list.html - extends base.html, includes fragments/list/(tabular/stacked).html
+- object.html - extends base.html, includes fragments/fieldset.html - TODO: inline, horizontal, stacked, etc.
+
+- fragments/list/stacked.html - renders a list of objects as stacked forms
+- fragments/list/tabular.html - renders a list of objects as table rows, includes fragments/field.html
+- fragments/object_delete_summary.html
+- fragments/fieldset.html - renders a fieldset, includes fragments/fieldline.html
+- fragments/fieldline.html - renders a fieldline, includes fragments/field.html
+- fragments/field.html - renders a field as an editable or displayable element
+
+Standard app-directory template loader for Django resolves a provided path in the entire tree of templates directories in order of installed app.  This is good enough to get started, but does not address some relatively safe patterns:
+
+- An override in the root of a templates directory is *intended* to be a global override, regardless of where in the stack it falls.  E.g. if I have three installed apps and their base each extends a toolbar with an extra option, we are saying "the fact this app is installed means I wanted this button displayed here."
+
+- There is a desire to have in-app only overrides that affect the entirety of an app (e.g. all models) but not the global scope.  E.g. a "look and feel" for an app
+
+- There is a desire to have model-specific overrides that affect only the projection of that model's attributes.
+
+- Within each of those categories, there is a desire to be able to extend the *cumulative* behavior of all extended or included templates up until that point.  That is, just because I customize the look-and-feel of a model list view, I do not want to discard all of my other overrides.
+
+Therefore, foundation resolves templates as follows:
+
+- If within the context of a model, it does an a-priori search within the current app + model's templates/<app_label>/<model_name> path for any templates or fragments.
+- If within the context of an app (and thus, model), it does an a-priori search within the current app's templates/<app_label> path for any templates or fragments.
+- Finally, it does normal, top-down template resolution in the /templates for each installed app.
+
+This enables two things:
+
+- It alleviates the need to manually specific "<app_label>/template_name.html" when *inheriting* since you know it will look there anyway (in fact, it is discouraged, otherwise you will not benefit from the following):
+- It enables the override of any component to get the full inheritance of that object.
+
+Time for an example.  I have a project (installed as an app called "site") and blogs app (installed as an app called "blogs") with Blog and Post models and controllers.  I want to lean on the foundation's base templates, but I have a few overrides I want to make:
+
+- A custom look-and-feel for rendering a field (fragments/field.html) when rendering a blog instance.
+- A custom look-and-feel for the tabular list view (fragments/list/tabular.html) and rendering a field (fragments/field.html) within the "blogs" app.
+- A global look-and-feel for the entire site (base.html) only when "blogs" app is installed.
+- A global look-and-feel for the entire site (base.html) and list (list.html and fragments/list/tabular.html).
+
+In summary, I have these overrides:
+
+blogs/templates/blogs/blog/fragments/field.html
+blogs/templates/blogs/fragments/field.html
+blogs/templates/blogs/fragments/list/tabular.html
+blogs/templates/base.html
+project/templates/fragments/list/tabular.html
+project/templates/base.html
+project/templates/list.html
+
+Now when I render a Blog list view:
+
+=> Lookup "list.html"
+=> No match in: blogs/templates/blogs/blog, blogs/templates/blogs, blogs/templates/ for list.html
+=> Find project/templates/list.html (extends "list.html", no other includes)
+=> Lookup "list.html"
+=> Find foundation/templates/list.html (extends "base.html", indirectly includes "fragments/list/tabular.html")
+=> Lookup "base.html"
+=> No match in: blogs/templates/blogs/blog, blogs/templates/blogs for base.html
+=> Find blogs/templates/base.html (extends "base.html", no other includes)
+=> Lookup "base.html"
+=> Find project/templates/base.html (extends "base.html", no other includes)
+=> Lookup "base.html"
+=> Find foundation/templates/base.html (no extends, no includes)
+
+=> Lookup included "fragments/list/tabular.html"
+=> No match in: blogs/templates/blogs/blog
+=> Find blogs/templates/blogs/fragments/list/tabular.html (extends "fragments/list/tabular.html")
+=> Lookup "fragments/list/tabular.html"
+=> No match in: blogs/templates/
+=> Find project/templates/fragments/list/tabular.html (extends "fragments/list/tabular.html")
+=> Lookup "fragments/list/tabular.html"
+=> Find foundation/templates/fragments/list/tabular.html (includes "fragments/field.html")
+
+=> Lookup included "fragments/field.html"
+=> No match in: 
+=> Find blogs/templates/blogs/blog/fragments/field.html (extends "fragments/field.html")
+=> Lookup "fragments/field.html"
+=> Find blogs/templates/blogs/fragments/field.html (extends "fragments/field.html")
+=> Lookup "fragments/field.html"
+=> No match in: blogs/templates/, project/templates
+=> Find foundation/templates/fragments/field.html
+
