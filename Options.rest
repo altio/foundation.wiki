@@ -1,0 +1,10 @@
+Quick reference:
+
+App Config:
+url_namespace: sets namespace for url patterns in app, default = app label
+url_prefix: sets prefix for url patterns in app, default = app label, yields ^<app_label>/
+
+Controller:
+model_namespace: sets namespace for url patterns in controller, default = model verbose_name_plural
+url_prefix: sets prefix for url patterns in controller, default = model verbose_name_plural, yields ^<model_vnp>/
+
