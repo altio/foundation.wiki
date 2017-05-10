@@ -1,0 +1,42 @@
+- Install foundation as a pip requirement.
+- Add foundation to INSTALLED_APPS under your apps and projects directories but above django contrib apps.
+- Split INSTALLED_APPS into a second list called PROJECT_APPS with just foundation apps in it, e.g.:
+```
+SITE_ID = 1
+PROJECT_APPS = [
+    'app1',
+    'app2',
+]
+INSTALLED_APPS = PROJECT_APPS + [
+    'project',
+    'foundation',
+    ...,
+    'django.contrib.sites',
+    'sekizai',
+]
+MIDDLEWARE: 'foundation.auth.middleware.AuthenticationMiddleware'
+TEMPLATES:
+  set backend to 'foundation.templates.backends...'
+-- delete APP_DIRS if you are using it and add a key called 'loaders' to the OPTIONS dict, add 'foundation.template.loaders.app_directories.Loader' and/or ...filesystem.Loader
+-- 'sekizai.context_processors.sekizai',
+- AUTHENTICATION_BACKENDS = ['foundation.auth.backends.ModelBackend']
+```
+
+- Add app_configs to project and apps if you do not have them -- controllers will derive naming and you can control here later.
+- In project app_config, setup a site backend with 
+
+```
+from foundation.backend import Backend, backends
+
+class SiteBackend(Backend):
+    create_permissions = True
+
+backends.append(SiteBackend())
+```
+
+- project urls:
+from foundation.backend import get_backend
+backend = get_backend()
+urlpatterns.extend(backend.urls)
+
+- Copy admin file if you have one, rename controllers.
